@@ -527,7 +527,19 @@ function showLogin() {
   document.getElementById('app').classList.remove('active');
 }
 
-function showApp() {
+async function showApp() {
+  const { data: member, error } = await sb.rpc('is_foil_member');
+  if (!error && !member) {
+    await sb.auth.signOut({ scope: 'local' });
+    currentUser = null;
+    showLogin();
+    const err = document.getElementById('login-error');
+    err.textContent = 'این حساب به سیستم تولید دسترسی ندارد';
+    err.style.display = 'block';
+    const btn = document.getElementById('login-btn');
+    btn.disabled = false; btn.textContent = 'ورود به سیستم';
+    return;
+  }
   document.getElementById('login-overlay').classList.remove('active');
   document.getElementById('app').classList.add('active');
   document.getElementById('user-name').textContent = currentUser?.email?.split('@')[0] || '';
@@ -611,13 +623,13 @@ async function loadDashboard() {
 
   const { data: rr } = await sb.from('rolling_reports').select('*').order('created_at', { ascending: false }).limit(5);
   const tbody1 = document.getElementById('dash-rolling');
-  tbody1.innerHTML = rr?.length ? rr.map(r =>
+  tbody1.innerHTML = rr?.length ? esc(rr).map(r =>
     `<tr><td>${r.report_date}</td><td>${badge(r.shift)}</td><td>${r.machine_name||'—'}</td><td>${r.coil_number||'—'}</td><td>${r.operator_name||'—'}</td></tr>`
   ).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">داده‌ای ثبت نشده</td></tr>';
 
   const { data: sr } = await sb.from('separator_reports').select('*').order('created_at', { ascending: false }).limit(5);
   const tbody2 = document.getElementById('dash-sep');
-  tbody2.innerHTML = sr?.length ? sr.map(r =>
+  tbody2.innerHTML = sr?.length ? esc(sr).map(r =>
     `<tr><td>${r.report_date}</td><td>${badge(r.shift)}</td><td>${r.machine_name||'—'}</td><td>${r.coil_number||'—'}</td><td>${r.weight_output||'—'} kg</td></tr>`
   ).join('') : '<tr><td colspan="5" style="text-align:center;color:var(--muted)">داده‌ای ثبت نشده</td></tr>';
 }
@@ -636,7 +648,7 @@ function toggleCoilForm() {
 async function loadCoils() {
   const { data } = await sb.from('coils').select('*').order('created_at', { ascending: false }).limit(50);
   const tbody = document.getElementById('coil-list');
-  tbody.innerHTML = data?.length ? data.map(r =>
+  tbody.innerHTML = data?.length ? esc(data).map(r =>
     `<tr><td><b>${r.coil_number}</b></td><td>${r.alloy||'—'}</td><td>${r.thickness_input||'—'}</td><td>${r.width_input||'—'}</td><td>${r.weight_input||'—'}</td><td>${r.product_type||'—'}</td></tr>`
   ).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted)">کویلی ثبت نشده</td></tr>';
 }
@@ -669,7 +681,7 @@ function toggleRollingForm() {
 async function loadRolling() {
   const { data } = await sb.from('rolling_reports').select('*').order('created_at', { ascending: false }).limit(50);
   const tbody = document.getElementById('rolling-list');
-  tbody.innerHTML = data?.length ? data.map(r =>
+  tbody.innerHTML = data?.length ? esc(data).map(r =>
     `<tr><td>${r.report_date}</td><td>${badge(r.shift)}</td><td>${r.machine_name||'—'}</td><td>${r.coil_number||'—'}</td><td>${r.thickness_output||'—'}</td><td>${r.weight_output||'—'}</td><td>${r.scrap||'—'}</td><td>${r.operator_name||'—'}</td></tr>`
   ).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--muted)">گزارشی ثبت نشده</td></tr>';
 }
@@ -703,7 +715,7 @@ function toggleSepForm() {
 async function loadSeparator() {
   const { data } = await sb.from('separator_reports').select('*').order('created_at', { ascending: false }).limit(50);
   const tbody = document.getElementById('sep-list');
-  tbody.innerHTML = data?.length ? data.map(r =>
+  tbody.innerHTML = data?.length ? esc(data).map(r =>
     `<tr><td>${r.report_date}</td><td>${badge(r.shift)}</td><td>${r.machine_name||'—'}</td><td>${r.coil_number||'—'}</td><td>${r.thickness||'—'}</td><td>${r.weight_output||'—'}</td><td>${r.scrap||'—'}</td></tr>`
   ).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">گزارشی ثبت نشده</td></tr>';
 }
@@ -737,7 +749,7 @@ function toggleStopForm() {
 async function loadStoppages() {
   const { data } = await sb.from('stoppages').select('*').order('created_at', { ascending: false }).limit(50);
   const tbody = document.getElementById('stop-list');
-  tbody.innerHTML = data?.length ? data.map(r =>
+  tbody.innerHTML = data?.length ? esc(data).map(r =>
     `<tr><td>${r.stoppage_date}</td><td>${badge(r.shift)}</td><td>${r.machine_name||'—'}</td><td>${r.stoppage_type||'—'}</td><td>${r.duration_minutes||'—'} دقیقه</td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${r.description||'—'}</td></tr>`
   ).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted)">توقفی ثبت نشده</td></tr>';
 }
@@ -778,7 +790,7 @@ async function loadReport() {
     const ts = rr?.reduce((s, r) => s + (r.scrap || 0), 0).toFixed(1);
     html += `<div class="card"><div class="card-title">گزارش نورد — ${rr?.length||0} رکورد | تولید کل: ${tw} kg | اسکراپ: ${ts} kg</div>
     <div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>شیفت</th><th>ماشین</th><th>کویل</th><th>ضخامت خروجی</th><th>وزن خروجی</th><th>اسکراپ</th></tr></thead>
-    <tbody>${rr?.length ? rr.map(r=>`<tr><td>${r.report_date}</td><td>${badge(r.shift)}</td><td>${r.machine_name||'—'}</td><td>${r.coil_number||'—'}</td><td>${r.thickness_output||'—'}</td><td>${r.weight_output||'—'}</td><td>${r.scrap||'—'}</td></tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">نتیجه‌ای یافت نشد</td></tr>'}</tbody></table></div></div>`;
+    <tbody>${rr?.length ? esc(rr).map(r=>`<tr><td>${r.report_date}</td><td>${badge(r.shift)}</td><td>${r.machine_name||'—'}</td><td>${r.coil_number||'—'}</td><td>${r.thickness_output||'—'}</td><td>${r.weight_output||'—'}</td><td>${r.scrap||'—'}</td></tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">نتیجه‌ای یافت نشد</td></tr>'}</tbody></table></div></div>`;
   }
   if (!dept || dept === 'separator') {
     const { data: sr } = await sepQ;
@@ -786,7 +798,7 @@ async function loadReport() {
     const ts = sr?.reduce((s, r) => s + (r.scrap || 0), 0).toFixed(1);
     html += `<div class="card"><div class="card-title">گزارش سپراتور — ${sr?.length||0} رکورد | تولید کل: ${tw} kg | اسکراپ: ${ts} kg</div>
     <div class="table-wrap"><table><thead><tr><th>تاریخ</th><th>شیفت</th><th>ماشین</th><th>کویل</th><th>ضخامت</th><th>وزن خروجی</th><th>اسکراپ</th></tr></thead>
-    <tbody>${sr?.length ? sr.map(r=>`<tr><td>${r.report_date}</td><td>${badge(r.shift)}</td><td>${r.machine_name||'—'}</td><td>${r.coil_number||'—'}</td><td>${r.thickness||'—'}</td><td>${r.weight_output||'—'}</td><td>${r.scrap||'—'}</td></tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">نتیجه‌ای یافت نشد</td></tr>'}</tbody></table></div></div>`;
+    <tbody>${sr?.length ? esc(sr).map(r=>`<tr><td>${r.report_date}</td><td>${badge(r.shift)}</td><td>${r.machine_name||'—'}</td><td>${r.coil_number||'—'}</td><td>${r.thickness||'—'}</td><td>${r.weight_output||'—'}</td><td>${r.scrap||'—'}</td></tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:var(--muted)">نتیجه‌ای یافت نشد</td></tr>'}</tbody></table></div></div>`;
   }
   out.innerHTML = html || '<div class="card"><p style="text-align:center;color:var(--muted)">فیلتری اعمال نشده</p></div>';
 }
@@ -795,7 +807,7 @@ async function loadReport() {
 async function loadHistory() {
   const { data } = await sb.from('change_history').select('*').order('changed_at', { ascending: false }).limit(50);
   const tbody = document.getElementById('history-list');
-  tbody.innerHTML = data?.length ? data.map(r => {
+  tbody.innerHTML = data?.length ? esc(data).map(r => {
     const dt = new Date(r.changed_at).toLocaleString('fa-IR');
     const actMap = { INSERT: '➕ ثبت', UPDATE: '✏️ ویرایش', DELETE: '🗑️ حذف' };
     return `<tr><td style="font-size:.78rem">${dt}</td><td>${r.table_name||'—'}</td><td>${actMap[r.action]||r.action}</td><td style="font-size:.78rem">${r.changed_by||'—'}</td></tr>`;
@@ -803,6 +815,10 @@ async function loadHistory() {
 }
 
 /* ========== HELPERS ========== */
+// database text is shown through innerHTML, so it must be HTML-escaped
+const ESC = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
+const esc = rows => rows.map(r => Object.fromEntries(Object.entries(r).map(([k, x]) =>
+  [k, typeof x === 'string' ? x.replace(/[&<>"']/g, c => ESC[c]) : x])));
 const v  = id => document.getElementById(id)?.value?.trim() || '';
 const n  = id => { const val = document.getElementById(id)?.value; return val ? parseFloat(val) : null; };
 const todayISO = () => new Date().toISOString().slice(0, 10);
